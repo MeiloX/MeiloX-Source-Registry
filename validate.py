@@ -50,7 +50,8 @@ def schema_check(value, spec, root, path="registry"):
         require(any(type(value) is type(item) and value == item for item in spec["enum"]), path, "unsupported value")
     if isinstance(value, str):
         require(len(value) >= spec.get("minLength", 0), path, "string is too short")
-        require(len(value) <= spec.get("maxLength", sys.maxsize), path, "string is too long")
+        if "maxLength" in spec:
+            require(len(value.encode("utf-16-le")) // 2 <= spec["maxLength"], path, "string is too long for the Android client")
         if "pattern" in spec:
             require(re.fullmatch(spec["pattern"], value) is not None, path, "invalid string format")
     if isinstance(value, dict):
@@ -103,6 +104,24 @@ def validate(value, schema):
     return value
 
 
+def validate_compatibility(value, schema):
+    schema_check(value, schema, schema)
+    ids, origins = set(), set()
+    for index, script in enumerate(value["scripts"]):
+        path = f"registry.scripts[{index}]"
+        identifier = script["id"]
+        origin = (script["repository"].casefold(), script["path"])
+        repository_name = script["repository"].rsplit("/", 1)[1]
+        require(repository_name not in (".", "..") and not repository_name.endswith(".git"), path, "repository must be canonical")
+        require(identifier.startswith(script["format"] + "."), path, "id must begin with the script format")
+        require(identifier not in ids and origin not in origins, path, "script ID and origin must be unique")
+        require(bool(script["name"].strip()), path, "name must not be blank")
+        require(set(script["revision"]) != {"0"} and set(script["sha256"]) != {"0"}, path, "empty pin")
+        ids.add(identifier)
+        origins.add(origin)
+    return value
+
+
 def self_test(schema):
     seed = {"schemaVersion": 2, "sources": [{
         "packageId": "org.example.source", "providerId": "example", "name": "Example",
@@ -115,13 +134,14 @@ def self_test(schema):
     cases = [
         ("packageId", "bad id"), ("packageId", "Org.Example"), ("packageId", "a" * 81),
         ("providerId", "ab"), ("providerId", "Uppercase"), ("providerId", "a" * 81),
-        ("providerId", "local"), ("name", " Example"), ("name", "Bad\nname"),
+        ("providerId", "local"), ("name", " Example"), ("name", "Bad\nname"), ("name", "Bad\u0085name"),
+        ("name", "\U0001f3b5" * 51),
         ("apiVersion", True), ("apiVersion", 3),
         ("repository", "https://github.com.evil.test/example/source"),
         ("repository", "http://github.com/example/source"),
         ("packagePath", "../example.meisource"), ("packagePath", "main/example.zip"),
         ("packagePath", "/example.meisource"), ("packagePath", "example.meisource?token=private"),
-        ("packagePath", "example.meisource/extra"), ("packagePath", None),
+        ("packagePath", "example.meisource/extra"), ("packagePath", "dist/-source.meisource"), ("packagePath", None),
     ]
     def rejected(value):
         try:
@@ -158,15 +178,28 @@ def self_test(schema):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--index", type=Path, default=ROOT / "index.json")
+    parser.add_argument("--compatibility", type=Path, default=ROOT / "compatibility.json")
     parser.add_argument("--test", action="store_true", help="run the aggregate offline contract checks")
     args = parser.parse_args()
     try:
         schema = read_json(ROOT / "index.schema.json")
+        scripts_schema = read_json(ROOT / "compatibility.schema.json")
         if args.test:
             self_test(schema)
+            sample = {"id": "musicfree.test", "name": "Fixture", "format": "musicfree", "version": "1.0.0",
+                      "repository": "https://github.com/Test/Script", "revision": "a" * 40, "sha256": "b" * 64, "path": "dist/index.js"}
+            validate_compatibility({"schemaVersion": 1, "scripts": [sample]}, scripts_schema)
+            for invalid in ([sample, sample], [dict(sample, revision="main")], [dict(sample, sha256="0" * 64)],
+                            [dict(sample, path="../index.js")], [dict(sample, id="lx.test")]):
+                try:
+                    validate_compatibility({"schemaVersion": 1, "scripts": invalid}, scripts_schema)
+                except ValidationError:
+                    continue
+                raise AssertionError("Invalid script metadata was accepted")
             return 0
         value = validate(read_json(args.index), schema)
-        print(f"Registry valid: {len(value['sources'])} sources.")
+        scripts = validate_compatibility(read_json(args.compatibility), scripts_schema)
+        print(f"Registry valid: {len(value['sources'])} sources, {len(scripts['scripts'])} compatibility scripts.")
     except (ValidationError, json.JSONDecodeError, UnicodeDecodeError, OSError) as error:
         print(f"Registry validation failed: {error}", file=sys.stderr)
         return 1

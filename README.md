@@ -19,13 +19,11 @@ these fields:
 | `packagePath` | Relative `.meisource` path inside the repository |
 | `apiVersion` | Supported MeiloX source API version, currently 1 or 2 |
 
-The host asks GitHub for the newest commit touching the package path, then
-downloads that commit-pinned archive. If GitHub's unauthenticated API rate limit is
-reached, it falls back to the repository's current `HEAD` package and still checks
-its archive and manifest before installation. It reads and
-validates the package manifest, including its semantic version, and computes the
-SHA-256 of the exact ZIP before installation. Registry metadata never copies a
-version or digest that can become stale.
+The host asks GitHub for the newest commit touching the package path and downloads
+the archive at that commit. If the GitHub API is rate-limited or temporarily
+unreachable, it can read the archive at the repository's current `HEAD`.
+It validates the manifest and its semantic version, computes the SHA-256 of the
+downloaded archive, and checks that digest again when installing the package.
 
 Package paths are relative, stay inside the declared repository and end in
 `.meisource`; package and provider IDs are unique. `index.schema.json` describes
@@ -36,8 +34,12 @@ The initial sources follow their maintained producer repositories:
 
 | Source | Package ID | Provider ID | Repository |
 | --- | --- | --- | --- |
-| 网易云音乐 | `org.meilox.source.netease` | `netease` | [MeiloX-Netease-Source](https://github.com/NEORUAA/MeiloX-Netease-Source) |
-| QQ 音乐 | `org.meilox.qqmusic` | `qqmusic` | [MeiloX-QQMusic-Source](https://github.com/NEORUAA/MeiloX-QQMusic-Source) |
+| 网易云音乐 | `org.meilox.source.netease` | `netease` | [MeiloX-Netease-Source](https://github.com/MeiloX/MeiloX-Netease-Source) |
+| QQ 音乐 | `org.meilox.qqmusic` | `qqmusic` | [MeiloX-QQMusic-Source](https://github.com/MeiloX/MeiloX-QQMusic-Source) |
+
+## Compatibility scripts
+
+`compatibility.json` lists reviewed MusicFree and LX scripts. Each entry pins a repository path to a full Git commit and the SHA-256 of the script bytes. The app checks the digest and reviews the script's metadata before installation. Changes to a script require an updated version, revision and digest in this catalog.
 
 ## Trust and updates
 
@@ -75,7 +77,7 @@ package path and manifest permissions before merging a listing. A package versio
 change is read from the source repository automatically.
 
 PR validation uses the trusted base branch's workflow and reads only the proposed
-JSON blob. It never checks out a submission, installs dependencies from it, runs
+JSON files. It never checks out a submission, installs dependencies from it, runs
 its tests/build scripts, imports its plugin or downloads its package. This follows
 the [GitHub base-context event model](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request_target).
 Review changes to the schema, validator and workflow separately before merging them

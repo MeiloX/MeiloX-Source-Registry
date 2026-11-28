@@ -48,14 +48,15 @@ jobs:
               def redirect_request(self, request, file, code, message, headers, target):
                   return None
           opener = urllib.request.build_opener(NoRedirect)
-          url = f'https://raw.githubusercontent.com/{repository}/{commit}/index.json'
-          with opener.open(url, timeout=20) as response:
-              data = response.read(256 * 1024 + 1)
-              if len(data) > 256 * 1024:
-                  raise SystemExit('Registry exceeds 256 KiB')
-          Path(os.environ['RUNNER_TEMP'], 'proposed-index.json').write_bytes(data)
+          for name in ('index.json', 'compatibility.json'):
+              url = f'https://raw.githubusercontent.com/{repository}/{commit}/{name}'
+              with opener.open(url, timeout=20) as response:
+                  data = response.read(256 * 1024 + 1)
+                  if len(data) > 256 * 1024:
+                      raise SystemExit('Registry exceeds 256 KiB')
+              Path(os.environ['RUNNER_TEMP'], f'proposed-{name}').write_bytes(data)
           PY
 
       - name: Validate proposed metadata with trusted policy
         if: github.event_name == 'pull_request_target'
-        run: python3 validate.py --index "$RUNNER_TEMP/proposed-index.json"
+        run: python3 validate.py --index "$RUNNER_TEMP/proposed-index.json" --compatibility "$RUNNER_TEMP/proposed-compatibility.json"
