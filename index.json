@@ -16,6 +16,14 @@
       "repository": "https://github.com/MeiloX/MeiloX-QQMusic-Source",
       "packagePath": "qq-music.meisource",
       "apiVersion": 2
+    },
+    {
+      "packageId": "org.meilox.kugou",
+      "providerId": "kugou",
+      "name": "酷狗概念版",
+      "repository": "https://github.com/MeiloX/MeiloX-Kugou-Source",
+      "packagePath": "kugou.meisource",
+      "apiVersion": 2
     }
   ]
 }
