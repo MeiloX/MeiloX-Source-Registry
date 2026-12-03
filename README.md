@@ -30,13 +30,6 @@ Package paths are relative, stay inside the declared repository and end in
 the wire format; the validator additionally checks repository ownership and path
 traversal.
 
-The initial sources follow their maintained producer repositories:
-
-| Source | Package ID | Provider ID | Repository |
-| --- | --- | --- | --- |
-| 网易云音乐 | `org.meilox.source.netease` | `netease` | [MeiloX-Netease-Source](https://github.com/MeiloX/MeiloX-Netease-Source) |
-| QQ 音乐 | `org.meilox.qqmusic` | `qqmusic` | [MeiloX-QQMusic-Source](https://github.com/MeiloX/MeiloX-QQMusic-Source) |
-
 ## Compatibility scripts
 
 `compatibility.json` lists reviewed MusicFree and LX scripts. Each entry pins a repository path to a full Git commit and the SHA-256 of the script bytes. The app checks the digest and reviews the script's metadata before installation. Changes to a script require an updated version, revision and digest in this catalog.
