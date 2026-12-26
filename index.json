@@ -8,7 +8,7 @@
   "repository": "https://github.com/tangxue-777/MeiloX-Bodian",
   "packagePath": "Bodian-MeiloX-0.2.1.meisource",
   "apiVersion": 2
-    }
+    },
     {
       "packageId": "org.meilox.source.netease",
       "providerId": "netease",
